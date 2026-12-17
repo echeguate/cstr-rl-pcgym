@@ -1,0 +1,6 @@
+metodo,retorno_media,retorno_sigma,rmse_media_mol_L,rmse_sigma_mol_L,episodios_mediana,semillas_superan,cpu_s
+Q-learning,-0.01101,0.00082,0.01054,0.00039,50,5,28.24
+DQN,-0.01780,0.00453,0.01330,0.00169,136,5,52.00
+Double DQN,-0.02254,0.00998,0.01473,0.00327,135,5,48.97
+Aleatorio,-0.09417,0.01006,0.03080,0.00164,,,0.03
+Oráculo,-0.00938,0.00000,0.00974,0.00000,,,0.25

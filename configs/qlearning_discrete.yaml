@@ -1,0 +1,11 @@
+episodes: 3000
+exploration:
+  epsilon_max: 1.0
+  epsilon_min: 0.01
+  decay_fraction: 0.25
+n_bins: 8
+alpha: 0.5
+gamma: 0.99
+seeds:
+  train: [42, 123, 256, 512, 1024]
+  eval: [2026, 2027, 2028, 2029, 2030]

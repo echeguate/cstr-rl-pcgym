@@ -1,0 +1,40 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# LaTeX build artifacts (keep .tex, .bib, and final .pdf!)
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.synctex.gz
+
+# Temporary scratch files
+tmp/
+*.tmp
+
+# Local study, agent, and defense notes (kept locally only)
+.agents/
+AGENTS.md
+ROADMAP_TRABAJO_FINAL.md
+KANBAN.md
+ACTIVITY_LOG.md
+t3.json
+docs/

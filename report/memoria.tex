@@ -1,0 +1,130 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish]{babel}
+\usepackage[top=2.0cm,bottom=2.0cm,left=2.0cm,right=2.0cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    hypertexnames=false,
+    urlcolor=blue,
+    linkcolor=black,
+    citecolor=blue
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\begin{document}
+
+% ==================== PORTADA (No computa en el límite de 6 páginas) ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\Large \textbf{Universidad Miguel Hernández de Elche (UMH)}}\\[0.3cm]
+    {\large Escuela Politécnica Superior de Elche (EPSE)}\\[0.2cm]
+    {\normalsize Grado en Ciencia de Datos e Inteligencia Artificial — 3.\textsuperscript{er} Curso}\\[2.2cm]
+
+    \rule{\linewidth}{0.6pt}\\[0.5cm]
+    {\LARGE \bfseries Control Secuencial de Temperatura y Concentración en un Reactor Químico (\texttt{CSTR}) mediante Aprendizaje por Refuerzo}\\[0.3cm]
+    {\large Comparativa entre \texttt{Q-Learning} Discretizado, \texttt{DQN} y \texttt{Double DQN} sobre \texttt{pc-gym}}\\[0.4cm]
+    \rule{\linewidth}{0.6pt}\\[2.0cm]
+
+    {\large \textbf{Autor:} Samuel Parra Echagüe}\\[0.3cm]
+    {\normalsize \textbf{Asignatura:} Introducción a la Inteligencia Artificial (Trabajo Final — Curso 2026/2027)}\\[0.5cm]
+    {\normalsize \textbf{Repositorio del proyecto:}}\\[0.15cm]
+    {\large \href{https://github.com/echeguate/cstr-rl-pcgym}{\texttt{https://github.com/echeguate/cstr-rl-pcgym}}}\\[3.0cm]
+
+    {\normalsize Elche, diciembre de 2026}
+    \vfill
+\end{titlepage}
+
+% ==================== CUERPO PRINCIPAL (Máximo 6 páginas) ====================
+\setcounter{page}{1}
+
+\section{Introducción y motivación}
+La motivación parte de las prácticas de I+D en RV Neoresins, donde el seguimiento de reacciones químicas permite observar la evolución de propiedades del producto. En este trabajo se estudia un problema análogo en simulación: regular la concentración de un reactor continuo de tanque agitado (CSTR) mediante la temperatura de su camisa. Se usa el entorno \texttt{cstr} de \texttt{pc-gym} 0.1.8 \cite{pcgym2024}. Se comparan un método tabular, dos métodos neuronales, un agente aleatorio y un controlador con acceso al modelo del proceso.
+
+\section{Entorno y formulación}
+El simulador integra la dinámica no lineal de concentración $C_A$ y temperatura del tanque $T$. La observación del agente es $o_t=(C_{A,t},T_t,C_{A,t}^{\mathrm{sp,obs}})$. Parte de $(0.80\,\mathrm{mol/L},330\,\mathrm K)$ y la consigna $C_A^\mathrm{sp}$ pasa de 0.85 a 0.90\,mol/L en el paso 50. El agente aplica una acción $a_t\in\{0,\ldots,8\}$, que el envoltorio convierte a $T_{c,t}=295+0.875a_t$ en kelvin. La recompensa tras cada acción es el negativo del error cuadrático entre la concentración resultante y la consigna que usa el simulador. El retorno informado es la suma de las recompensas sin descuento.
+
+Los límites de observación son $C_A\in[0.70,1.00]$\,mol/L, $T\in[300,350]$\,K y $C_A^\mathrm{sp,obs}\in[0.80,0.95]$\,mol/L. Discretizo el intervalo continuo de la camisa $[295,302]$\,K en nueve niveles para que tanto la tabla Q como las redes DQN puedan comparar un conjunto finito de acciones del actuador.
+
+El horizonte de 100 observaciones incluye la inicial, así que hay 99 transiciones. El último paso se trata como truncamiento por tiempo. En Bellman se conserva el término de futuro en ese caso y se anula solo ante una terminación física. El instante del episodio forma parte del estado completo porque determina cuándo cambia la receta. Los agentes usan tres observables sin reloj explícito. Además, \texttt{pc-gym} 0.1.8 actualiza la consigna de la recompensa un paso antes que el canal de consigna observado.
+
+\section{Métodos}
+\textbf{Referencias.} El agente aleatorio elige cada botón con igual probabilidad. El oráculo es un controlador predictivo no lineal (NMPC) con acceso al modelo y a temperaturas continuas dentro de los mismos límites físicos de camisa.
+
+\textbf{Q-learning discretizado.} Se dividen las tres coordenadas en intervalos regulares y se guarda un valor por cada combinación de celda y acción. La actualización tabular usa $Q(s,a)\leftarrow Q(s,a)+\alpha[y-Q(s,a)]$ \cite{sutton2018}.
+
+\textbf{DQN y Double DQN.} Una red $3\!\to\!64\!\to\!64\!\to\!9$ recibe entradas escaladas con los límites físicos y devuelve un valor por botón. DQN usa memoria de repetición, lotes de 64, pérdida Smooth L1 y Adam. En ambos métodos se usa $y=r+\gamma(1-\mathrm{terminated})V(s')$, con $\gamma=0.99$. En DQN, $V(s')=\max_a Q_{\theta^-}(s',a)$ \cite{mnih2015}. Double DQN toma $a^*=\arg\max_a Q_\theta(s',a)$ y evalúa $V(s')=Q_{\theta^-}(s',a^*)$ \cite{vanhasselt2016}. Así, el mismo error de predicción no interviene directamente en ambas tareas.
+
+\section{Diseño experimental}
+Se entrenaron 3000 episodios por semilla en CPU con semillas 42, 123, 256, 512 y 1024. La exploración $\varepsilon$-greedy cae geométricamente de 1 a 0.01 durante el primer 25\,\% del entrenamiento. Para cada política congelada se promedian cinco episodios con $\varepsilon=0$ y semillas 2026 a 2030. Se informa la media y la desviación típica poblacional entre los cinco entrenamientos, o entre los cinco episodios para las referencias.
+
+Se cruzaron cinco valores de cada uno de dos parámetros por familia. Ganaron 18 intervalos y $\alpha=0.10$ para Q-learning, y tasa $10^{-4}$ con copia de la red objetivo cada 25 actualizaciones para Double DQN. DQN comparte esta última configuración para aislar la diferencia de Bellman. Los barridos y la corrida final usan las mismas semillas de evaluación. La corrida final mide reproducibilidad en ese escenario limpio. El ruido gaussiano de desviación 0.01\,mol/L se estudió aparte como simulación de error de lectura.
+
+\clearpage
+\section{Resultados}
+\begin{table}[htbp]
+\centering
+\caption{Evaluación final con sensor limpio. Retorno en $(\mathrm{mol/L})^2$ y RMSE como media $\pm$ desviación típica ($n=5$).}
+\input{final_metrics_table.tex}
+\end{table}
+
+El seguimiento continuo carece de estado meta absorbente, por lo que mido la precisión con el RMSE en mol/L. El RMSE por episodio es $\sqrt{-R/99}$ porque $R$ suma 99 errores cuadrados con signo negativo. La eficiencia de muestras es la mediana de episodios hasta que la media móvil de 50 supera la referencia aleatoria del Bloque 1. En cada método aprendido, las cinco semillas superaron ese umbral (5/5). Esta métrica usa los retornos de entrenamiento. CPU indica segundos de proceso por entrenamiento y su evaluación posterior, o por episodio de referencia. Para el oráculo, el tiempo incluye la preparación del optimizador.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{../results/figures/fig1_learning_curves.pdf}
+\caption{Retorno durante el entrenamiento, con exploración. Las líneas horizontales son referencias de evaluación.}
+\end{figure}
+
+Q-learning reduce un 88.3\,\% el error cuadrático acumulado frente al agente aleatorio y queda cerca del oráculo. Las redes superan al agente aleatorio, con mayor dispersión entre semillas que el método tabular. Una explicación plausible es que la rejilla concentra suficiente experiencia en las regiones recorridas durante esta receta. El experimento no aísla ese mecanismo.
+
+\clearpage
+\section{Discusión y limitaciones}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{../results/figures/fig2_sweeps_and_ablation.pdf}
+\caption{Barridos y ablación en sensor limpio. Cada mapa tiene su propia escala de color. En la ablación se cambia un componente respecto a Double DQN completo.}
+\end{figure}
+
+\textbf{Qué no funcionó.} En Double DQN, la tasa 0.003 con copia cada 50 actualizaciones obtuvo $-0.14080\pm0.08553$, peor que el agente aleatorio. Actualizar la red objetivo en cada paso dio $-0.04581\pm0.03249$, frente a $-0.02254\pm0.00998$ del método completo. Los datos son compatibles con una referencia de Bellman menos estable. La variante sin historial largo conserva las 64 transiciones más recientes. Como se actualiza cada 16 pasos, dos lotes consecutivos comparten 48 transiciones.
+
+\clearpage
+\subsection*{Diagnóstico de sobreestimación}
+En el experimento base, Double DQN redujo un 87.5\,\% con sensor limpio y un 87.2\,\% con ruido tipo FTIR la brecha entre el valor estimado y el retorno descontado observado hasta el corte. DQN consiguió mayor retorno en esas corridas. La brecha usa un horizonte finito observado, mientras el objetivo de entrenamiento conserva el valor futuro al truncar. El error gaussiano simula incertidumbre de lectura. El escenario mantiene fija la dinámica y la receta, y la desviación usada carece de calibración con un instrumento real.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{../results/figures/sobreestimacion.pdf}
+\caption{Valor Q de la acción elegida y retorno descontado observado desde el mismo paso hasta el corte. Los puntos y barras muestran media y desviación típica entre cinco entrenamientos. La distancia vertical entre los extremos de cada línea mide la brecha media.}
+\end{figure}
+
+Para cada paso $t$ calculo $G_t=\sum_{k=t}^{98}\gamma^{k-t}r_{k+1}$ y lo comparo con $Q(o_t,a_t)$. Primero promedio las diferencias por episodio y por entrenamiento. Con sensor limpio, la brecha media pasa de 0.17183 a 0.02153. Con ruido pasa de 0.16251 a 0.02073. La reducción relativa se calcula como $1-\bar{b}_{\mathrm{Double}}/\bar{b}_{\mathrm{DQN}}$.
+
+Este diagnóstico usa las configuraciones base, mientras que el Cuadro~1 recoge los ajustes elegidos tras los barridos. Una brecha menor describe la predicción de valor. El RMSE mide otra propiedad, la precisión con la que las acciones elegidas regulan la concentración.
+
+\clearpage
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{../results/figures/fig3_policy_heatmap_and_rollout.pdf}
+\caption{Política de la tabla Q con retorno mediano entre cinco entrenamientos y un episodio voraz. En blanco, celdas sin valores Q distintos de cero para la consigna indicada.}
+\end{figure}
+
+El mapa abarca los límites de observación del simulador. Las celdas coloreadas se concentran alrededor de los estados que alcanzó el agente. En la trayectoria, la concentración supera inicialmente el objetivo de 0.85\,mol/L, vuelve a su entorno y después sigue el escalón a 0.90\,mol/L. El mapa y la trayectoria describen una política representativa, con semilla de entrenamiento 123.
+
+\section{Conclusiones}
+En la receta y presupuesto probados, Q-learning fue el mejor controlador aprendido y el que antes superó la referencia aleatoria según la métrica de entrenamiento. El oráculo mantuvo el mejor retorno medio y dispone de acciones continuas. Double DQN produjo estimaciones menos optimistas en el diagnóstico realizado, aunque su control resultó menos preciso que DQN. Estos resultados describen el simulador y las semillas seleccionadas. La robustez ante otras condiciones iniciales, recetas y errores de medida queda abierta.
+
+\section{Declaración de uso de herramientas de IA}
+Se utilizó un asistente de IA (Codex en T3 Code) durante la implementación, la depuración, el diseño de comprobaciones, la preparación de figuras y la redacción de la memoria. Los resultados expuestos proceden de ejecuciones de los scripts del repositorio. Las configuraciones, los datos por semilla y los modelos permiten reproducir y revisar las afirmaciones. Revisé personalmente cada bloque del código entregado y la coherencia física de las trayectorias del reactor. Comprobé que las semillas de entrenamiento y evaluación son disjuntas, que las políticas aprendidas se evaluaron con $\varepsilon=0$ y que los valores del Cuadro~1 coinciden con los calculados a partir de \texttt{results/raw/} al redondeo indicado.
+
+\clearpage
+\bibliographystyle{plain}
+\bibliography{referencias}
+\end{document}

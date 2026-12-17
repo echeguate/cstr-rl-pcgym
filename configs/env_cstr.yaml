@@ -1,0 +1,16 @@
+cambio: 50
+consignas: [0.85, 0.90]
+env:
+  model: cstr
+  N: 100
+  tsim: 25
+  x0: [0.8, 330, 0.85]
+  normalise_a: false
+  normalise_o: false
+  o_space: {low: [0.7, 300, 0.80], high: [1, 350, 0.95]}
+  a_space: {low: [295], high: [302]}
+acciones: 9
+obs_noise_std: 0.0
+# Escenario de prueba del sensor, en mol/L.
+sensor_noise_std:
+  ftir: 0.01
